@@ -47,15 +47,10 @@ Future<BuyResult> buyProduct({
 
     subscription = purchases.listen(
       (batch) {
-        for (final purchase in batch.where((p) => p.productID == productId)) {
+        for (final purchase in batch) {
           if (outcome.isCompleted) return;
-          outcome.complete(switch (purchase.status) {
-            PurchaseStatus.purchased ||
-            PurchaseStatus.restored => BuyResult.purchased,
-            PurchaseStatus.pending => BuyResult.pending,
-            PurchaseStatus.canceled => BuyResult.canceled,
-            PurchaseStatus.error => BuyResult.failed,
-          });
+          final result = _resultFor(purchase, productId);
+          if (result != null) outcome.complete(result);
         }
       },
       onError: (Object error) {
@@ -87,4 +82,26 @@ Future<BuyResult> buyProduct({
   } finally {
     await subscription?.cancel();
   }
+}
+
+/// 구매 스트림의 결과 하나를 이 결제의 판정으로 바꾼다. 판정에 쓰지 않으면 null.
+///
+/// 안드로이드(in_app_purchase_android)는 결제 창 취소·구매 없는 오류를 productID 가
+/// 빈 자리표시 결과로 보낸다. 빈 ID 의 취소·오류만 이 결제의 결과로 보고, 빈 ID 의
+/// 성공·대기·복원은 어느 상품인지 몰라 이 상품 결과를 계속 기다린다.
+BuyResult? _resultFor(PurchaseDetails purchase, String productId) {
+  if (purchase.productID.isEmpty) {
+    return switch (purchase.status) {
+      PurchaseStatus.canceled => BuyResult.canceled,
+      PurchaseStatus.error => BuyResult.failed,
+      _ => null,
+    };
+  }
+  if (purchase.productID != productId) return null;
+  return switch (purchase.status) {
+    PurchaseStatus.purchased || PurchaseStatus.restored => BuyResult.purchased,
+    PurchaseStatus.pending => BuyResult.pending,
+    PurchaseStatus.canceled => BuyResult.canceled,
+    PurchaseStatus.error => BuyResult.failed,
+  };
 }

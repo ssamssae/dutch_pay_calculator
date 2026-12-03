@@ -122,6 +122,52 @@ void main() {
     expect(result, BuyResult.purchased);
   });
 
+  /// 안드로이드(in_app_purchase_android 0.5.0)는 결제 창 취소·구매 없는 오류를
+  /// productID 가 빈 자리표시 결과로 보낸다. resultTimeout 을 길게 두고, 그 전에
+  /// 판정이 나오는지 시간을 잰다.
+  Future<(BuyResult, Duration)> runTimed(Future<bool> Function() buy) async {
+    final watch = Stopwatch()..start();
+    final result = await run(
+      buy: buy,
+      resultTimeout: const Duration(minutes: 1),
+    ).timeout(const Duration(seconds: 5));
+    return (result, watch.elapsed);
+  }
+
+  test('안드로이드 빈 ID 취소는 기다리지 않고 취소 안내', () async {
+    final (result, elapsed) = await runTimed(
+      emitLater(PurchaseStatus.canceled, id: ''),
+    );
+    expect(result, BuyResult.canceled);
+    expect(elapsed, lessThan(const Duration(seconds: 5)));
+  });
+
+  test('안드로이드 빈 ID 오류는 기다리지 않고 실패 안내', () async {
+    final (result, elapsed) = await runTimed(
+      emitLater(PurchaseStatus.error, id: ''),
+    );
+    expect(result, BuyResult.failed);
+    expect(elapsed, lessThan(const Duration(seconds: 5)));
+  });
+
+  test('빈 ID 성공·대기·복원은 판정에 쓰지 않고 이 상품 결과를 기다린다', () async {
+    final result = await run(
+      buy: () async {
+        stream.add([
+          _purchase('', PurchaseStatus.purchased),
+          _purchase('', PurchaseStatus.pending),
+          _purchase('', PurchaseStatus.restored),
+        ]);
+        Timer(
+          const Duration(milliseconds: 5),
+          () => stream.add([_purchase(_id, PurchaseStatus.canceled)]),
+        );
+        return true;
+      },
+    );
+    expect(result, BuyResult.canceled);
+  });
+
   test('결제 창을 못 열면 실패 안내', () async {
     expect(await run(buy: () async => false), BuyResult.failed);
   });

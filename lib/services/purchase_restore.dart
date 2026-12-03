@@ -13,17 +13,24 @@ enum RestoreResult {
 }
 
 /// Request completion alone does not prove that a purchase was restored.
+///
+/// iOS StoreKit2 는 복원할 구매가 없으면 결과 목록을 하나도 보내지 않고 요청만
+/// 정상 종료한다. 있는 구매도 요청 종료 뒤에 늦게 올 수 있다. 그래서 요청이 끝나면
+/// [resultGrace] 만큼 더 기다리고, 그동안 아무 결과도 없으면 「복원할 내역 없음」
+/// 으로 본다 (T-261203-144). 30초 기다린 뒤 「확인하지 못했어요」로 잘못 안내하지 않는다.
 Future<RestoreResult> restorePurchase({
   required String productId,
   required Stream<List<PurchaseDetails>> purchases,
   required Future<bool> Function() isAvailable,
   required Future<void> Function() requestRestore,
   Duration timeout = const Duration(seconds: 30),
+  Duration resultGrace = const Duration(seconds: 3),
 }) async {
   final received = Completer<void>();
   var restored = false;
   var failed = false;
   var completedBatch = false;
+  var sawBatch = false;
   StreamSubscription<List<PurchaseDetails>>? subscription;
   try {
     if (!await isAvailable().timeout(timeout)) {
@@ -31,6 +38,7 @@ Future<RestoreResult> restorePurchase({
     }
     subscription = purchases.listen(
       (batch) {
+        sawBatch = true;
         final matching = batch.where((p) => p.productID == productId);
         failed |= matching.any(
           (p) =>
@@ -51,7 +59,12 @@ Future<RestoreResult> restorePurchase({
       },
     );
     await requestRestore().timeout(timeout);
-    await received.future.timeout(timeout);
+    try {
+      await received.future.timeout(resultGrace);
+    } on TimeoutException {
+      // 결론 없는 결과(대기 중 등)만 받았으면 확인 실패, 아무것도 없으면 내역 없음.
+      return sawBatch ? RestoreResult.failed : RestoreResult.noPurchases;
+    }
     // Drain queued stream callbacks before interpreting the completed request.
     await Future<void>.delayed(Duration.zero);
     if (failed) return RestoreResult.failed;

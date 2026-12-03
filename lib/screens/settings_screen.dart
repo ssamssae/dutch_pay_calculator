@@ -14,9 +14,31 @@ import 'policy_screen.dart';
 /// 설정 화면 — 계좌번호 / 평가 / 피드백 / 광고제거 / 구매복원 / 약관 / 개인정보.
 /// (약먹자 설정 파쿠리, 휴지통 제외 — T-260616-03 #5)
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({
+    super.key,
+    this.buyRemoveAds = IapService.buyRemoveAds,
+  });
 
   static const String feedbackEmail = 'minusbetastudio@gmail.com';
+
+  /// 광고 제거 결제. 시험에서 스토어 없이 결과를 바꿔 넣는다.
+  final Future<BuyResult> Function() buyRemoveAds;
+
+  /// 결제 동안 로딩을 보여 주고, 끝나면 결과(실패·취소 포함)를 안내한다 (T-261203-144).
+  Future<void> _buyRemoveAds(BuildContext context) async {
+    if (IapService.purchasing.value) return;
+    final messenger = ScaffoldMessenger.of(context);
+    IapService.purchasing.value = true;
+    BuyResult result;
+    try {
+      result = await buyRemoveAds();
+    } catch (_) {
+      result = BuyResult.failed;
+    } finally {
+      IapService.purchasing.value = false;
+    }
+    messenger.showSnackBar(SnackBar(content: Text(result.message)));
+  }
 
   Future<void> _rate(BuildContext context) async {
     final ok = await AppReviewService.openReview();
@@ -121,13 +143,17 @@ class SettingsScreen extends StatelessWidget {
             valueListenable: IapService.adsRemoved,
             builder: (context, removed, _) {
               if (removed) return const SizedBox.shrink();
-              return _tile(
-                context,
-                tileKey: const ValueKey('settings-remove-ads'),
-                icon: Icons.block_outlined,
-                label: '광고 제거',
-                iconColor: TossColors.accent,
-                onTap: IapService.buyRemoveAds,
+              return ValueListenableBuilder<bool>(
+                valueListenable: IapService.purchasing,
+                builder: (context, purchasing, _) => _tile(
+                  context,
+                  tileKey: const ValueKey('settings-remove-ads'),
+                  icon: Icons.block_outlined,
+                  label: purchasing ? '결제 진행 중…' : '광고 제거',
+                  busy: purchasing,
+                  iconColor: TossColors.accent,
+                  onTap: () => _buyRemoveAds(context),
+                ),
               );
             },
           ),
@@ -138,6 +164,7 @@ class SettingsScreen extends StatelessWidget {
               tileKey: const ValueKey('settings-restore'),
               icon: Icons.restore,
               label: restoring ? '구매 내역 확인 중…' : '구매 복원',
+              busy: restoring,
               onTap: () async {
                 if (IapService.restoring.value) return;
                 final result = await IapService.restorePurchases();
@@ -202,6 +229,7 @@ class SettingsScreen extends StatelessWidget {
     required String label,
     String? sub,
     Color? iconColor,
+    bool busy = false,
     required VoidCallback onTap,
   }) {
     final accent = iconColor == TossColors.accent;
@@ -276,10 +304,20 @@ class SettingsScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Icon(
-                  Icons.chevron_right,
-                  color: TossColors.textQuaternary,
-                ),
+                if (busy)
+                  const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: TossColors.accent,
+                    ),
+                  )
+                else
+                  const Icon(
+                    Icons.chevron_right,
+                    color: TossColors.textQuaternary,
+                  ),
               ],
             ),
           ),
@@ -289,12 +327,35 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-/// 계좌번호 입력/수정 다이얼로그. 설정 탭과 공유 흐름(하이브리드)에서 공통 사용.
-/// 저장하면 true 반환. 비우고 저장하면 등록 해제.
-Future<bool> editAccount(BuildContext context) async {
+/// 공유 전에 띄운 계좌 창에서 고른 것.
+enum ShareAccountChoice {
+  /// 계좌를 저장했다. 저장한 계좌를 붙여 공유한다.
+  saved,
+
+  /// 「계좌 없이 공유」를 골랐다. 계좌 없이 공유하고 다음부터 묻지 않는다.
+  skipped,
+
+  /// 창 밖을 누르거나 뒤로 가기로 닫았다. 공유하지 않는다.
+  dismissed,
+}
+
+/// 계좌번호 입력/수정 다이얼로그(설정 탭). 저장하면 true 반환. 비우고 저장하면 등록 해제.
+Future<bool> editAccount(BuildContext context) async =>
+    await _showAccountDialog(context, forShare: false) ==
+    ShareAccountChoice.saved;
+
+/// 공유 전에 띄우는 계좌 창. 「취소」 대신 「계좌 없이 공유」를 보여 준다 (T-261203-144).
+/// 빈 칸으로 저장하면 계좌 없이 공유한 것과 같게 본다.
+Future<ShareAccountChoice> askAccountForShare(BuildContext context) =>
+    _showAccountDialog(context, forShare: true);
+
+Future<ShareAccountChoice> _showAccountDialog(
+  BuildContext context, {
+  required bool forShare,
+}) async {
   final controller = TextEditingController(text: AccountService.account.value);
   final hasExistingAccount = AccountService.hasAccount;
-  final saved = await showDialog<bool>(
+  final choice = await showDialog<ShareAccountChoice>(
     context: context,
     builder: (ctx) {
       return AlertDialog(
@@ -336,7 +397,7 @@ Future<bool> editAccount(BuildContext context) async {
               borderSide: BorderSide(color: TossColors.accent, width: 1.5),
             ),
           ),
-          onSubmitted: (_) => Navigator.of(ctx).pop(true),
+          onSubmitted: (_) => Navigator.of(ctx).pop(ShareAccountChoice.saved),
         ),
         actions: [
           if (hasExistingAccount)
@@ -344,7 +405,7 @@ Future<bool> editAccount(BuildContext context) async {
               style: TextButton.styleFrom(foregroundColor: TossColors.danger),
               onPressed: () {
                 controller.clear();
-                Navigator.of(ctx).pop(true);
+                Navigator.of(ctx).pop(ShareAccountChoice.saved);
               },
               child: const Text('삭제'),
             ),
@@ -352,8 +413,12 @@ Future<bool> editAccount(BuildContext context) async {
             style: TextButton.styleFrom(
               foregroundColor: TossColors.textSecondary,
             ),
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('취소'),
+            onPressed: () => Navigator.of(ctx).pop(
+              forShare
+                  ? ShareAccountChoice.skipped
+                  : ShareAccountChoice.dismissed,
+            ),
+            child: Text(forShare ? '계좌 없이 공유' : '취소'),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -364,16 +429,19 @@ Future<bool> editAccount(BuildContext context) async {
                 borderRadius: BorderRadius.circular(14),
               ),
             ),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('저장'),
+            onPressed: () => Navigator.of(ctx).pop(ShareAccountChoice.saved),
+            child: Text(forShare ? '저장하고 공유' : '저장'),
           ),
         ],
       );
     },
   );
-  if (saved == true) {
-    await AccountService.save(controller.text);
-    return true;
+  if (choice != ShareAccountChoice.saved) {
+    return choice ?? ShareAccountChoice.dismissed;
   }
-  return false;
+  if (forShare && controller.text.trim().isEmpty) {
+    return ShareAccountChoice.skipped;
+  }
+  await AccountService.save(controller.text);
+  return ShareAccountChoice.saved;
 }

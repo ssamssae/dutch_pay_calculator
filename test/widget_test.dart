@@ -8,18 +8,12 @@ Widget _wrap(Widget child) =>
     MaterialApp(home: child, debugShowCheckedModeBanner: false);
 
 void main() {
-  // 인원을 2명으로 두면 1인당 금액이 총 금액과 달라져 총 금액 텍스트가 유일해진다
-  // (1명일 때는 실시간 계산으로 총 금액 == 1인당 금액이라 텍스트가 중복된다).
-  Future<void> setTwoPeople(WidgetTester tester) async {
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-  }
+  // 기본 인원이 2명이라 1인당 금액이 총 금액과 달라 총 금액 텍스트가 유일하다 (T-261203-144).
 
   testWidgets('CalculatorScreen: 키패드 입력으로 금액이 천 단위 콤마와 함께 표시된다', (
     tester,
   ) async {
     await tester.pumpWidget(_wrap(const CalculatorScreen()));
-    await setTwoPeople(tester);
 
     expect(find.text('얼마를 나눌까요?'), findsOneWidget);
 
@@ -34,7 +28,6 @@ void main() {
 
   testWidgets('CalculatorScreen: ⌫ 버튼이 마지막 자리를 지운다', (tester) async {
     await tester.pumpWidget(_wrap(const CalculatorScreen()));
-    await setTwoPeople(tester);
 
     for (final k in ['1', '2', '3']) {
       await tester.tap(find.text(k));
@@ -49,7 +42,6 @@ void main() {
 
   testWidgets('CalculatorScreen: C 버튼이 입력을 모두 지운다', (tester) async {
     await tester.pumpWidget(_wrap(const CalculatorScreen()));
-    await setTwoPeople(tester);
 
     for (final k in ['9', '9', '9']) {
       await tester.tap(find.text(k));
@@ -62,45 +54,68 @@ void main() {
     expect(find.text('얼마를 나눌까요?'), findsOneWidget);
   });
 
-  testWidgets('CalculatorScreen: +/- 버튼이 인원수를 1~100 범위에서 조정한다', (tester) async {
-    await tester.pumpWidget(_wrap(const CalculatorScreen()));
-
-    expect(find.text('1명'), findsOneWidget);
-
-    // - 버튼은 1 미만으로 내려가지 않는다.
-    await tester.tap(find.byIcon(Icons.remove));
-    await tester.pump();
-    expect(find.text('1명'), findsOneWidget);
-
-    // + 두 번 → 3명
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-    expect(find.text('3명'), findsOneWidget);
-
-    // - 한 번 → 2명
-    await tester.tap(find.byIcon(Icons.remove));
-    await tester.pump();
-    expect(find.text('2명'), findsOneWidget);
-  });
-
-  testWidgets('CalculatorScreen: +10/-10 버튼이 10명씩 조정하고 1~100 범위로 clamp 된다', (
+  testWidgets('CalculatorScreen: 처음 인원은 2명이고 +/- 버튼이 2~100 범위에서 조정한다', (
     tester,
   ) async {
     await tester.pumpWidget(_wrap(const CalculatorScreen()));
 
-    expect(find.text('1명'), findsOneWidget);
+    expect(find.text('2명'), findsOneWidget);
 
-    // +10 → 11명
+    // - 버튼은 2 미만으로 내려가지 않는다.
+    await tester.tap(find.byIcon(Icons.remove));
+    await tester.pump();
+    expect(find.text('2명'), findsOneWidget);
+    expect(find.text('1명'), findsNothing);
+
+    // + 두 번 → 4명
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pump();
+    expect(find.text('4명'), findsOneWidget);
+
+    // - 한 번 → 3명
+    await tester.tap(find.byIcon(Icons.remove));
+    await tester.pump();
+    expect(find.text('3명'), findsOneWidget);
+  });
+
+  testWidgets('CalculatorScreen: 금액만 넣어도 2명 기준 1인당 금액이 바로 나온다', (tester) async {
+    await tester.pumpWidget(_wrap(const CalculatorScreen()));
+
+    for (final k in ['3', '0', '0', '0', '0']) {
+      await tester.tap(find.text(k));
+      await tester.pump();
+    }
+
+    expect(find.text('30,000원'), findsOneWidget);
+    expect(find.text('15,000원'), findsOneWidget);
+  });
+
+  testWidgets('CalculatorScreen: +10/-10 버튼이 10명씩 조정하고 2~100 범위로 clamp 된다', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_wrap(const CalculatorScreen()));
+
+    expect(find.text('2명'), findsOneWidget);
+
+    // +10 → 12명
     await tester.tap(find.text('+10'));
     await tester.pump();
-    expect(find.text('11명'), findsOneWidget);
+    expect(find.text('12명'), findsOneWidget);
 
-    // -10 → 1명 (clamp, 1 미만 내려가지 않음)
+    // +10 → 22명, -10 → 12명, -10 → 2명 (clamp, 2 미만 내려가지 않음)
+    await tester.tap(find.text('+10'));
+    await tester.pump();
+    expect(find.text('22명'), findsOneWidget);
     await tester.tap(find.text('-10'));
     await tester.pump();
-    expect(find.text('1명'), findsOneWidget);
+    await tester.tap(find.text('-10'));
+    await tester.pump();
+    expect(find.text('2명'), findsOneWidget);
+    await tester.tap(find.text('-10'));
+    await tester.pump();
+    expect(find.text('2명'), findsOneWidget);
   });
 
   testWidgets('CalculatorScreen: 10,000원 / 3명 → 3,333원 + 1원 나머지가 실시간 표시된다', (
@@ -112,8 +127,6 @@ void main() {
       await tester.tap(find.text(k));
       await tester.pump();
     }
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
     await tester.tap(find.byIcon(Icons.add));
     await tester.pump();
     expect(find.text('3명'), findsOneWidget);
@@ -133,8 +146,6 @@ void main() {
       await tester.tap(find.text(k));
       await tester.pump();
     }
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
     await tester.tap(find.byIcon(Icons.add));
     await tester.pump();
 

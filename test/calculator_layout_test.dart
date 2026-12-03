@@ -123,7 +123,7 @@ String _geometry(WidgetTester tester) {
     'amountLabel': _inCalculator(find.text('총 금액')),
     'placeholder': _inCalculator(find.text('얼마를 나눌까요?')),
     'peopleLabel': _inCalculator(find.text('인원수')),
-    'count': _inCalculator(find.text('1명')),
+    'count': _inCalculator(find.text('2명')),
     'key1': _inCalculator(find.text('1')),
     'tab': find.text('더치페이'),
   };
@@ -236,8 +236,9 @@ void main() {
       final zero = zeroKeyRect(tester);
       await tester.tapAt(Offset(zero.center.dx, zero.bottom - 1));
       await tester.pumpAndSettle();
-      // 금액 칸과 1인당 결과 카드에 같은 금액이 함께 보인다.
-      expect(_inCalculator(find.text('10원')), findsNWidgets(2));
+      // 금액 칸은 10원, 1인당 결과는 기본 2명 기준 5원이다.
+      expect(_inCalculator(find.text('10원')), findsOneWidget);
+      expect(_inCalculator(find.text('5원')), findsOneWidget);
       expect(_inCalculator(find.text('1원')), findsNothing);
       expect(find.byKey(const ValueKey('miniapp-sheet')), findsNothing);
     });

@@ -10,6 +10,10 @@ import 'settings_screen.dart';
 /// 배너가 보일 때 아래쪽 누를 수 있는 영역과 떼어 두는 세로 여백.
 const _bannerContentGap = 8.0;
 
+/// 더치페이 최소·기본 인원. 1명은 총액과 1인당이 같아 나눌 일이 없다 (T-261203-144).
+const minPersonCount = 2;
+const maxPersonCount = 100;
+
 /// 계산기 탭 — 금액 입력 → 인원수 조정 → 1인당 금액 실시간 표시 → 카톡 공유.
 class CalculatorScreen extends StatefulWidget {
   const CalculatorScreen({super.key});
@@ -20,7 +24,7 @@ class CalculatorScreen extends StatefulWidget {
 
 class _CalculatorScreenState extends State<CalculatorScreen> {
   String _digits = '';
-  int _personCount = 1;
+  int _personCount = minPersonCount;
   int? _perPerson;
   int? _remainder;
 
@@ -44,9 +48,9 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     });
   }
 
-  /// 인원수 증감(±1, ±10 공용). 1~100 범위로 clamp.
+  /// 인원수 증감(±1, ±10 공용). 2~100 범위로 clamp.
   void _changeCount(int delta) {
-    final next = (_personCount + delta).clamp(1, 100);
+    final next = (_personCount + delta).clamp(minPersonCount, maxPersonCount);
     if (next == _personCount) return;
     HapticFeedback.selectionClick();
     setState(() {
@@ -70,10 +74,16 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     if (_perPerson == null) return;
 
     // 하이브리드 계좌: 저장된 계좌가 없으면 팝업으로 입력받아 저장한다.
-    // (취소해도 공유 자체는 진행 — 계좌 없이 공유 가능)
-    if (!AccountService.hasAccount) {
-      await editAccount(context);
+    // 「계좌 없이 공유」를 한 번 고르면 다음 공유부터 묻지 않는다.
+    // 창 밖·뒤로 가기로 닫으면 공유하지 않는다 (T-261203-144).
+    if (AccountService.shouldAskOnShare) {
+      final choice = await askAccountForShare(context);
       if (!mounted) return;
+      if (choice == ShareAccountChoice.dismissed) return;
+      if (choice == ShareAccountChoice.skipped) {
+        await AccountService.skipSharePrompt();
+        if (!mounted) return;
+      }
     }
 
     final text = buildSettlementShareText(
@@ -272,7 +282,8 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                                         _buildStepButton(
                                           label: '-10',
                                           onPressed: () => _changeCount(-10),
-                                          enabled: _personCount > 1,
+                                          enabled:
+                                              _personCount > minPersonCount,
                                           scale: scale,
                                         ),
                                         SizedBox(width: 8 * scale),
@@ -280,7 +291,8 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                                           icon: Icons.remove,
                                           tooltip: '1명 줄이기',
                                           onPressed: () => _changeCount(-1),
-                                          enabled: _personCount > 1,
+                                          enabled:
+                                              _personCount > minPersonCount,
                                           scale: scale,
                                         ),
                                         Padding(
@@ -302,7 +314,8 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                                           icon: Icons.add,
                                           tooltip: '1명 늘리기',
                                           onPressed: () => _changeCount(1),
-                                          enabled: _personCount < 100,
+                                          enabled:
+                                              _personCount < maxPersonCount,
                                           scale: scale,
                                         ),
                                         SizedBox(width: 8 * scale),
@@ -310,7 +323,8 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                                         _buildStepButton(
                                           label: '+10',
                                           onPressed: () => _changeCount(10),
-                                          enabled: _personCount < 100,
+                                          enabled:
+                                              _personCount < maxPersonCount,
                                           scale: scale,
                                         ),
                                       ],

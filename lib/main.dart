@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'screens/main_shell.dart';
 import 'services/account_service.dart';
@@ -14,6 +15,16 @@ void main() async {
   runApp(const DutchPayApp());
 }
 
+/// 앱 글자는 한국어뿐이다. 폰 언어와 무관하게 시스템 글자(복사·붙여넣기·
+/// 전체 선택·뒤로 등)도 한국어로 고정한다 (T-261203-144).
+const appLocale = Locale('ko');
+
+const appLocalizationsDelegates = <LocalizationsDelegate<dynamic>>[
+  GlobalMaterialLocalizations.delegate,
+  GlobalWidgetsLocalizations.delegate,
+  GlobalCupertinoLocalizations.delegate,
+];
+
 class DutchPayApp extends StatelessWidget {
   const DutchPayApp({super.key});
 
@@ -22,6 +33,9 @@ class DutchPayApp extends StatelessWidget {
     return MaterialApp(
       title: '나눠요',
       debugShowCheckedModeBanner: false,
+      locale: appLocale,
+      supportedLocales: const [appLocale],
+      localizationsDelegates: appLocalizationsDelegates,
       // 토스톤 라이트 고정 (T-261028-010). 폰 테마와 무관하게 항상 라이트.
       theme: AppTheme.light,
       darkTheme: AppTheme.light,

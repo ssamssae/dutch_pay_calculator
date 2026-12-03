@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'purchase_restore.dart';
+import 'remove_ads_purchase.dart';
 export 'purchase_restore.dart' show RestoreResult;
+export 'remove_ads_purchase.dart' show BuyResult;
 
 import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
@@ -33,30 +35,37 @@ class IapService {
     final prefs = await SharedPreferences.getInstance();
     adsRemoved.value = prefs.getBool(_prefsKey) ?? false;
 
-    final available = await _iap.isAvailable();
-    if (!available) return;
-
+    // 시작 때 스토어 연결이 안 돼도 구독은 먼저 건다. 나중에 연결된 뒤 산 결제도
+    // 광고 제거 반영·completePurchase 를 받아야 한다 (T-261203-144).
     _sub ??= _iap.purchaseStream.listen(
       _onPurchaseUpdated,
       onError: (Object e) => debugPrint('[IapService] stream error: $e'),
     );
 
+    final available = await _iap.isAvailable();
+    if (!available) return;
+
     // 기기 변경/재설치 시 광고 제거 상태 유지 (비소모성이라 복원 가능).
     await _iap.restorePurchases();
   }
 
-  /// 광고 제거 구매 시작. 이미 제거됐으면 no-op.
-  static Future<void> buyRemoveAds() async {
-    if (adsRemoved.value) return;
-    if (!await _iap.isAvailable()) return;
+  /// 광고 제거 결제가 진행 중인지. 설정 화면이 로딩 표시에 쓴다.
+  static final ValueNotifier<bool> purchasing = ValueNotifier<bool>(false);
 
-    final response = await _iap.queryProductDetails({removeAdsProductId});
-    if (response.productDetails.isEmpty) {
-      debugPrint('[IapService] product not found: $removeAdsProductId');
-      return;
+  /// 광고 제거 구매. 결과를 돌려줘 화면이 실패·취소도 안내하게 한다 (T-261203-144).
+  static Future<BuyResult> buyRemoveAds() async {
+    if (adsRemoved.value) return BuyResult.purchased;
+    final result = await buyProduct(
+      productId: removeAdsProductId,
+      purchases: _iap.purchaseStream,
+      isAvailable: _iap.isAvailable,
+      queryProducts: _iap.queryProductDetails,
+      buy: (param) => _iap.buyNonConsumable(purchaseParam: param),
+    );
+    if (result != BuyResult.purchased) {
+      debugPrint('[IapService] buy $removeAdsProductId: ${result.name}');
     }
-    final param = PurchaseParam(productDetails: response.productDetails.first);
-    await _iap.buyNonConsumable(purchaseParam: param);
+    return result;
   }
 
   /// 구매 복원 — 기기 변경/재설치 후 '광고 제거' 구매를 되살린다.
@@ -89,7 +98,7 @@ class IapService {
         case PurchaseStatus.error:
           debugPrint('[IapService] purchase error: ${purchase.error}');
           break;
-        default: // pending / canceled — 별도 처리 없음
+        default: // pending / canceled — 안내는 buyRemoveAds 결과로 화면이 띄운다
           break;
       }
       if (purchase.pendingCompletePurchase) {

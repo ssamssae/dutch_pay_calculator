@@ -27,6 +27,7 @@ void main() {
     isAvailable: () async => available,
     requestRestore: request,
     timeout: const Duration(milliseconds: 20),
+    resultGrace: const Duration(milliseconds: 20),
   );
   test('empty store history is not success', () async {
     expect(
@@ -76,12 +77,48 @@ void main() {
       RestoreResult.failed,
     );
   });
+  // iOS StoreKit2: 복원할 구매가 없으면 결과 목록 없이 요청만 정상 종료한다
+  // (in_app_purchase_storekit 0.4.10 InAppPurchasePlugin+StoreKit2.swift restorePurchases).
+  // 성공도 아니고 실패도 아니며, 「복원할 내역 없음」이다 (T-261203-144).
+  test('request completion without any result is empty history', () async {
+    expect(await run(() async {}), RestoreResult.noPurchases);
+  });
   test(
-    'request completion without result is not success or empty history',
+    'silent completion answers after the short grace, not the long timeout',
     () async {
-      expect(await run(() async {}), RestoreResult.failed);
+      final watch = Stopwatch()..start();
+      final result = await restorePurchase(
+        productId: 'remove_ads',
+        purchases: stream.stream,
+        isAvailable: () async => true,
+        requestRestore: () async {},
+        timeout: const Duration(seconds: 30),
+        resultGrace: const Duration(milliseconds: 50),
+      );
+      watch.stop();
+      expect(result, RestoreResult.noPurchases);
+      expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
     },
   );
+  test('result arriving after request completion is still counted', () async {
+    // StoreKit2 는 결과를 MainActor 작업으로 따로 보내 요청 응답보다 늦을 수 있다.
+    expect(
+      await restorePurchase(
+        productId: 'remove_ads',
+        purchases: stream.stream,
+        isAvailable: () async => true,
+        requestRestore: () async {
+          Timer(
+            const Duration(milliseconds: 5),
+            () => stream.add([purchase('remove_ads', PurchaseStatus.restored)]),
+          );
+        },
+        timeout: const Duration(seconds: 1),
+        resultGrace: const Duration(seconds: 1),
+      ),
+      RestoreResult.restored,
+    );
+  });
   test('pending purchase is not restore success', () async {
     expect(
       await run(() async {

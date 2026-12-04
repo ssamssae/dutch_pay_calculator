@@ -51,3 +51,7 @@
 - 기대: 사람 이름과 팀 수를 정하고 「나누기」를 누르면 팀이 갈린다. 사람을 지워 팀 수가 사람 수보다 커지면 팀 수가 따라 준다. JSON이 깨지면 처음 값(빈 이름 4개 · 2팀)이다.
 - 변경: lib/miniapps/team/. 저장 키 miniapp_team_v1.
 - 검증: test/miniapps/team/. 실기기 실행은 미확인.
+
+## 잘린 점검 다시 보기 (T-261204-028)
+- 아이패드 공유: 더치페이 탭 → 금액 입력 → 「카톡으로 공유」 → 공유 창이 단추 자리에서 열린다(「공유에 실패했습니다.」가 뜨지 않는다). 단추 자리를 sharePositionOrigin 으로 넘긴다(lib/screens/calculator_screen.dart). 검증: test/share_origin_test.dart. 실기기 아이패드는 미확인.
+- 사다리 결과 화면 돌아가기: 미니앱 → 사다리 → 「사다리 타기」 → 결과 화면 아래에 「처음으로」가 없고, 위 뒤로 단추로 설정 화면에 돌아간다. 「결과 복사」가 둘째 줄을 채운다(lib/screens/ladder_screen.dart). 검증: test/ladder/ladder_single_back_test.dart.

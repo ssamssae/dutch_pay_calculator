@@ -325,38 +325,17 @@ class _LadderScreenState extends State<LadderScreen>
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          key: const ValueKey('copy'),
-                          style: _ghostButtonStyle,
-                          onPressed: _copy,
-                          icon: const Icon(Icons.copy_rounded),
-                          label: const Text('결과 복사'),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextButton.icon(
-                          key: const ValueKey('home'),
-                          style: TextButton.styleFrom(
-                            foregroundColor: TossColors.textSecondary,
-                            minimumSize: const Size(0, 48),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            textStyle: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          onPressed: () => Navigator.of(context).pop(),
-                          icon: const Icon(Icons.home_outlined),
-                          label: const Text('처음으로'),
-                        ),
-                      ),
-                    ],
+                  // 설정 화면으로 돌아가는 단추는 위 뒤로 단추 하나만 둔다.
+                  // 아래 「처음으로」는 같은 동작이라 뺐다 (점검 [9], T-261204-028).
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('copy'),
+                      style: _ghostButtonStyle,
+                      onPressed: _copy,
+                      icon: const Icon(Icons.copy_rounded),
+                      label: const Text('결과 복사'),
+                    ),
                   ),
                 ],
               ),

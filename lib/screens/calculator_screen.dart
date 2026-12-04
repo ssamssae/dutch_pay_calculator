@@ -28,6 +28,17 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
   int? _perPerson;
   int? _remainder;
 
+  /// 「카톡으로 공유」 단추. 아이패드 공유 창이 이 자리를 가리킨다.
+  final _shareButtonKey = GlobalKey();
+
+  /// 공유 창 위치(화면 좌표). 아이패드는 이 값이 없으면 공유 창을 띄우지 않고
+  /// 오류를 돌려준다(share_plus 13.1.0, T-261204-028). 휴대폰에서는 쓰지 않는다.
+  Rect? _shareOrigin() {
+    final box = _shareButtonKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
   int get _amount => int.tryParse(_digits) ?? 0;
 
   void _onKeyTap(String key) {
@@ -96,7 +107,9 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     if (text.isEmpty) return;
 
     try {
-      await SharePlus.instance.share(ShareParams(text: text));
+      await SharePlus.instance.share(
+        ShareParams(text: text, sharePositionOrigin: _shareOrigin()),
+      );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -408,6 +421,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                                           SizedBox(height: 6 * scale),
                                           // 공유 버튼: 고스트(테두리만) 스타일
                                           SizedBox(
+                                            key: _shareButtonKey,
                                             width: double.infinity,
                                             height: 36 * scale,
                                             child: ElevatedButton.icon(

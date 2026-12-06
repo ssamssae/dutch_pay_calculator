@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'purchase_restore.dart';
 import 'remove_ads_purchase.dart';
+import 'startup_restore.dart';
 export 'purchase_restore.dart' show RestoreResult;
 export 'remove_ads_purchase.dart' show BuyResult;
 
@@ -42,11 +43,11 @@ class IapService {
       onError: (Object e) => debugPrint('[IapService] stream error: $e'),
     );
 
-    final available = await _iap.isAvailable();
-    if (!available) return;
-
     // 기기 변경/재설치 시 광고 제거 상태 유지 (비소모성이라 복원 가능).
-    await _iap.restorePurchases();
+    await runStartupRestore(
+      isAvailable: _iap.isAvailable,
+      requestRestore: _iap.restorePurchases,
+    );
   }
 
   /// 광고 제거 결제가 진행 중인지. 설정 화면이 로딩 표시에 쓴다.

@@ -378,7 +378,7 @@ void main() {
     for (var i = 0; i < 2; i++) {
       await tester.tap(find.byKey(ValueKey('ticket-$i')));
       await tester.pumpAndSettle();
-      expect(find.text('축하합니다!'), findsOneWidget);
+      expect(find.text('뽑혔어요!'), findsOneWidget);
       expect(
         tester
             .widget<Text>(
@@ -389,7 +389,7 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('lottery-celebration-ok')));
       await tester.pumpAndSettle();
-      expect(find.text('축하합니다!'), findsNothing);
+      expect(find.text('뽑혔어요!'), findsNothing);
       expect(
         find.descendant(
           of: find.byKey(ValueKey('ticket-$i')),
@@ -404,6 +404,46 @@ void main() {
     );
   });
 
+  testWidgets('직접 쓰기: 꽝 아닌 제비를 열면 「뽑혔어요!」, 「축하합니다!」는 없다', (tester) async {
+    final controller = await _controller();
+    addTearDown(controller.dispose);
+    controller.setMode(LotteryMode.custom);
+    controller.renameItem(0, '설거지');
+    controller.renameItem(1, LotteryController.loseFace);
+    controller.shuffle();
+    await pumpScreen(tester, controller);
+
+    final picked = controller.faces!.indexOf('설거지');
+    await tester.tap(find.byKey(ValueKey('ticket-$picked')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('lottery-celebration')), findsOneWidget);
+    expect(find.text('뽑혔어요!'), findsOneWidget);
+    expect(find.text('축하합니다!'), findsNothing);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('lottery-celebration-label')))
+          .data,
+      '설거지',
+    );
+  });
+
+  testWidgets('당첨·꽝: 당첨 제비를 열면 「축하합니다!」, 「뽑혔어요!」는 없다', (tester) async {
+    final controller = await _controller();
+    addTearDown(controller.dispose);
+    controller.shuffle();
+    await pumpScreen(tester, controller);
+
+    expect(controller.mode, LotteryMode.winLose);
+    final win = controller.board!.indexOf(true);
+    await tester.tap(find.byKey(ValueKey('ticket-$win')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('lottery-celebration')), findsOneWidget);
+    expect(find.text('축하합니다!'), findsOneWidget);
+    expect(find.text('뽑혔어요!'), findsNothing);
+  });
+
   testWidgets('창 밖을 눌러도 축하 창이 닫힌다', (tester) async {
     final controller = await _controller();
     addTearDown(controller.dispose);
@@ -415,11 +455,11 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('ticket-0')));
     await tester.pumpAndSettle();
-    expect(find.text('축하합니다!'), findsOneWidget);
+    expect(find.text('뽑혔어요!'), findsOneWidget);
 
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
-    expect(find.text('축하합니다!'), findsNothing);
+    expect(find.text('뽑혔어요!'), findsNothing);
   });
 
   testWidgets('줄 추가·장수·지우기, 1장뿐이면 섞기가 꺼진다', (tester) async {
@@ -504,7 +544,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('ticket-0')));
     await tester.pumpAndSettle();
-    expect(find.text('축하합니다!'), findsOneWidget);
+    expect(find.text('뽑혔어요!'), findsOneWidget);
     expect(find.byKey(const ValueKey('lottery-confetti')), findsNothing);
   });
 
@@ -531,7 +571,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('ticket-19')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('축하합니다!'), findsOneWidget);
+      expect(find.text('뽑혔어요!'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:in_app_purchase_android/billing_client_wrappers.dart';
+import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 import 'package:dutch_pay_calculator/services/purchase_restore.dart';
 
 PurchaseDetails purchase(String id, PurchaseStatus status) => PurchaseDetails(
@@ -156,6 +158,30 @@ void main() {
         stream.add([purchase('remove_ads', PurchaseStatus.restored)]);
       }),
       RestoreResult.restored,
+    );
+  });
+  // 안드로이드 restorePurchases 는 결제 대기 구매도 restored 로 보낸다
+  // (in_app_purchase_android 0.5.0). 돈을 내기 전이라 복원 성공이 아니다 (T-261206-111).
+  test('android pending payment reported as restored is not success', () async {
+    final pending = GooglePlayPurchaseDetails.fromPurchase(
+      const PurchaseWrapper(
+        orderId: 'GPA.0000',
+        packageName: 'com.daejongkang.dutchpay',
+        purchaseTime: 0,
+        purchaseToken: 'token',
+        signature: 'signature',
+        products: ['remove_ads'],
+        isAutoRenewing: false,
+        originalJson: '{}',
+        isAcknowledged: false,
+        purchaseState: PurchaseStateWrapper.pending,
+      ),
+    ).single..status = PurchaseStatus.restored;
+    expect(
+      await run(() async {
+        stream.add([pending]);
+      }),
+      RestoreResult.noPurchases,
     );
   });
 }

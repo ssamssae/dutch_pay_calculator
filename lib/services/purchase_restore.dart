@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:in_app_purchase/in_app_purchase.dart';
 
+import 'purchase_entitlement.dart';
+
 enum RestoreResult {
   restored('구매 내역을 복원했습니다'),
   noPurchases('복원할 구매 내역이 없습니다'),
@@ -45,7 +47,9 @@ Future<RestoreResult> restorePurchase({
               p.status == PurchaseStatus.error ||
               p.status == PurchaseStatus.canceled,
         );
-        restored |= matching.any((p) => p.status == PurchaseStatus.restored);
+        restored |= matching.any(
+          (p) => p.status == PurchaseStatus.restored && grantsRemoveAds(p),
+        );
         completedBatch |=
             batch.isEmpty ||
             batch.every((p) => p.status == PurchaseStatus.restored);

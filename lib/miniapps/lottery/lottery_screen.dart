@@ -13,7 +13,7 @@ import 'lottery_controller.dart';
 /// 제비뽑기 미니앱. 제목 「제비뽑기」.
 ///
 /// 방식 두 가지: 「당첨·꽝」(전체·당첨 장수) · 「직접 쓰기」(결과 글 × 장수,
-/// 예: 12호차 ×1). 축하할 제비를 열면 「축하합니다!」 창과 꽃가루가 터진다.
+/// 예: 12호차 ×1). 꽝 아닌 제비를 열면 「축하합니다!」(직접 쓰기는 「뽑혔어요!」) 창과 꽃가루가 터진다.
 class LotteryScreen extends StatefulWidget {
   const LotteryScreen({super.key, required this.controller});
 
@@ -80,7 +80,11 @@ class _LotteryScreenState extends State<LotteryScreen> {
     HapticFeedback.mediumImpact();
     final faces = controller.faces;
     if (!win || faces == null) return;
-    showLotteryCelebration(context, faces[index]);
+    if (controller.mode == LotteryMode.custom) {
+      showLotteryCelebration(context, faces[index], title: '뽑혔어요!');
+    } else {
+      showLotteryCelebration(context, faces[index]);
+    }
   }
 
   @override

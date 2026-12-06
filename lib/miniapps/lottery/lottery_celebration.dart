@@ -8,11 +8,15 @@ import '../../theme/app_theme.dart';
 /// 꽃가루가 터져서 흩날리는 시간.
 const _burstDuration = Duration(milliseconds: 2400);
 
-/// 「축하합니다!」 창을 띄운다. 꽃가루가 가운데와 아래 두 모서리에서 터진다.
+/// [title] 창(기본 「축하합니다!」)을 띄운다. 꽃가루가 가운데와 아래 두 모서리에서 터진다.
 ///
 /// 「확인」이나 창 밖을 누르면 닫힌다. 기기 설정에서 움직임 줄이기를 켜면
 /// 꽃가루 없이 창만 띄운다.
-Future<void> showLotteryCelebration(BuildContext context, String label) {
+Future<void> showLotteryCelebration(
+  BuildContext context,
+  String label, {
+  String title = '축하합니다!',
+}) {
   HapticFeedback.heavyImpact();
   return showGeneralDialog<void>(
     context: context,
@@ -20,7 +24,8 @@ Future<void> showLotteryCelebration(BuildContext context, String label) {
     barrierLabel: '닫기',
     barrierColor: const Color(0x73000000),
     transitionDuration: const Duration(milliseconds: 180),
-    pageBuilder: (context, _, _) => LotteryCelebration(label: label),
+    pageBuilder: (context, _, _) =>
+        LotteryCelebration(label: label, title: title),
     transitionBuilder: (context, animation, _, child) =>
         FadeTransition(opacity: animation, child: child),
   );
@@ -28,10 +33,17 @@ Future<void> showLotteryCelebration(BuildContext context, String label) {
 
 /// 축하 창 본문. 카드가 튀어나오고 그 위로 꽃가루가 터진다.
 class LotteryCelebration extends StatefulWidget {
-  const LotteryCelebration({super.key, required this.label});
+  const LotteryCelebration({
+    super.key,
+    required this.label,
+    this.title = '축하합니다!',
+  });
 
   /// 뽑은 제비 글. 예: 14호차.
   final String label;
+
+  /// 창 제목. 예: 축하합니다!
+  final String title;
 
   @override
   State<LotteryCelebration> createState() => _LotteryCelebrationState();
@@ -87,6 +99,7 @@ class _LotteryCelebrationState extends State<LotteryCelebration>
               scale: _scale,
               child: _CelebrationCard(
                 label: widget.label,
+                title: widget.title,
                 onClose: () => Navigator.of(context).maybePop(),
               ),
             ),
@@ -107,9 +120,14 @@ class _LotteryCelebrationState extends State<LotteryCelebration>
 }
 
 class _CelebrationCard extends StatelessWidget {
-  const _CelebrationCard({required this.label, required this.onClose});
+  const _CelebrationCard({
+    required this.label,
+    required this.title,
+    required this.onClose,
+  });
 
   final String label;
+  final String title;
   final VoidCallback onClose;
 
   @override
@@ -136,10 +154,10 @@ class _CelebrationCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  '축하합니다!',
+                Text(
+                  title,
                   textAlign: TextAlign.center,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w800,
                     color: TossColors.textPrimary,

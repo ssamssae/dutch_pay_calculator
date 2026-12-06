@@ -134,6 +134,19 @@ void main() {
     expect(removedBefore.lastResult, isNull);
   });
 
+  test('결과 뒤 항목을 더하면 결과가 지워진다', () async {
+    final controller = await open(random: _FixedRandom(1));
+    controller.renameItem(0, '민수');
+    controller.renameItem(1, '지영');
+    expect(controller.startSpin(), 1);
+    controller.finishSpin();
+    expect(controller.lastResult, 1);
+
+    controller.addItem();
+    expect(controller.items, ['민수', '지영', '']);
+    expect(controller.lastResult, isNull);
+  });
+
   test('뽑기는 고르다', () async {
     final controller = await open(random: Random(42));
     controller.addItem();

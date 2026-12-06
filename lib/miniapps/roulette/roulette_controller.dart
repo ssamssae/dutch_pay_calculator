@@ -66,6 +66,7 @@ class RouletteController extends ChangeNotifier {
   void addItem() {
     if (_spinning || _items.length >= maxItems) return;
     _items.add('');
+    _lastResult = null;
     _persist();
     notifyListeners();
   }

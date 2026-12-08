@@ -19,3 +19,17 @@ bool grantsRemoveAds(PurchaseDetails purchase) {
   }
   return true;
 }
+
+/// 결제 승인 대기인지.
+///
+/// 플러그인 상태가 [PurchaseStatus.pending] 이면 참이다.
+/// 안드로이드 restorePurchases 는 대기 구매도 [PurchaseStatus.restored] 로
+/// 덮어쓰므로, 구글 원래 상태가 [PurchaseStateWrapper.pending] 이면 참이다.
+bool isAwaitingPayment(PurchaseDetails p) {
+  if (p.status == PurchaseStatus.pending) return true;
+  if (p is GooglePlayPurchaseDetails &&
+      p.billingClientPurchase.purchaseState == PurchaseStateWrapper.pending) {
+    return true;
+  }
+  return false;
+}

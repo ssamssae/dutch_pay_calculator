@@ -8,7 +8,8 @@ enum RestoreResult {
   restored('구매 내역을 복원했습니다'),
   noPurchases('복원할 구매 내역이 없습니다'),
   unavailable('지금은 스토어에 연결할 수 없어요'),
-  failed('구매 복원을 확인하지 못했어요. 잠시 후 다시 시도해 주세요');
+  failed('구매 복원을 확인하지 못했어요. 잠시 후 다시 시도해 주세요'),
+  pending('결제 승인을 기다리고 있어요. 승인된 뒤 다시 복원해 주세요');
 
   const RestoreResult(this.message);
   final String message;
@@ -31,6 +32,7 @@ Future<RestoreResult> restorePurchase({
   final received = Completer<void>();
   var restored = false;
   var failed = false;
+  var awaitingPayment = false;
   var completedBatch = false;
   var sawBatch = false;
   StreamSubscription<List<PurchaseDetails>>? subscription;
@@ -50,6 +52,7 @@ Future<RestoreResult> restorePurchase({
         restored |= matching.any(
           (p) => p.status == PurchaseStatus.restored && grantsRemoveAds(p),
         );
+        awaitingPayment |= matching.any(isAwaitingPayment);
         completedBatch |=
             batch.isEmpty ||
             batch.every((p) => p.status == PurchaseStatus.restored);
@@ -63,16 +66,20 @@ Future<RestoreResult> restorePurchase({
       },
     );
     await requestRestore().timeout(timeout);
+    var concluded = true;
     try {
       await received.future.timeout(resultGrace);
     } on TimeoutException {
-      // 결론 없는 결과(대기 중 등)만 받았으면 확인 실패, 아무것도 없으면 내역 없음.
-      return sawBatch ? RestoreResult.failed : RestoreResult.noPurchases;
+      // 결론 없이 기다림이 끝남. 대기 구매를 봤으면 아래에서 승인 대기로 안내한다.
+      concluded = false;
     }
     // Drain queued stream callbacks before interpreting the completed request.
     await Future<void>.delayed(Duration.zero);
     if (failed) return RestoreResult.failed;
-    return restored ? RestoreResult.restored : RestoreResult.noPurchases;
+    if (restored) return RestoreResult.restored;
+    if (awaitingPayment) return RestoreResult.pending;
+    if (!concluded && sawBatch) return RestoreResult.failed;
+    return RestoreResult.noPurchases;
   } catch (_) {
     return RestoreResult.failed;
   } finally {

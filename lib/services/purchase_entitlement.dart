@@ -19,3 +19,16 @@ bool grantsRemoveAds(PurchaseDetails purchase) {
   }
   return true;
 }
+
+/// 결제 승인을 기다리는 구매인지.
+///
+/// [PurchaseStatus.pending] 이거나, 안드로이드가 상태를 restored 로 덮었어도
+/// 구글 원래 상태가 pending 이면 참이다. 이 함수는 광고를 지우지 않는다.
+bool isAwaitingPayment(PurchaseDetails p) {
+  if (p.status == PurchaseStatus.pending) return true;
+  if (p is GooglePlayPurchaseDetails) {
+    return p.billingClientPurchase.purchaseState ==
+        PurchaseStateWrapper.pending;
+  }
+  return false;
+}

@@ -121,12 +121,12 @@ void main() {
       RestoreResult.restored,
     );
   });
-  test('pending purchase is not restore success', () async {
+  test('pending purchase is awaiting payment, not restore success', () async {
     expect(
       await run(() async {
         stream.add([purchase('remove_ads', PurchaseStatus.pending)]);
       }),
-      RestoreResult.failed,
+      RestoreResult.pending,
     );
   });
   test('restore waits for asynchronous result', () async {
@@ -162,7 +162,8 @@ void main() {
   });
   // 안드로이드 restorePurchases 는 결제 대기 구매도 restored 로 보낸다
   // (in_app_purchase_android 0.5.0). 돈을 내기 전이라 복원 성공이 아니다 (T-261206-111).
-  test('android pending payment reported as restored is not success', () async {
+  // 승인 전 구매는 결제 대기 안내로 끝낸다(T-261209-011).
+  test('android pending payment reported as restored is awaiting payment, not success', () async {
     final pending = GooglePlayPurchaseDetails.fromPurchase(
       const PurchaseWrapper(
         orderId: 'GPA.0000',
@@ -181,7 +182,7 @@ void main() {
       await run(() async {
         stream.add([pending]);
       }),
-      RestoreResult.noPurchases,
+      RestoreResult.pending,
     );
   });
 }

@@ -249,12 +249,19 @@ class _AdaptiveBannerState extends State<AdaptiveBanner> {
     final suppress = await AdsService.shouldSuppressRealAdsForInstallGrace();
     if (!mounted || IapService.adsRemoved.value || suppress) return;
 
-    final AdSize? size;
-    try {
-      size = await AdSize.getLargeAnchoredAdaptiveBannerAdSize(width);
-    } catch (e) {
-      debugPrint('[AdaptiveBanner] size failed: $e');
-      return;
+    // 적응형 크기가 무효면 플러그인이 null 을 돌려주고, 여기서 멈추면 광고 요청이
+    // 한 번도 나가지 않는다. iOS 만 표준 배너로 요청을 이어 간다.
+    final ios = AdsService.debugIos ?? Platform.isIOS;
+    AdSize? size;
+    if (width > 0) {
+      try {
+        size = await AdSize.getLargeAnchoredAdaptiveBannerAdSize(width);
+      } catch (e) {
+        debugPrint('[AdaptiveBanner] size failed: $e');
+      }
+    }
+    if (size == null && ios) {
+      size = AdSize.banner;
     }
     if (size == null || !mounted || IapService.adsRemoved.value) return;
 

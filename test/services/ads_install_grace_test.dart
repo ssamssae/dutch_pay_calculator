@@ -2,6 +2,7 @@ import 'package:dutch_pay_calculator/services/ads_service.dart';
 import 'package:dutch_pay_calculator/services/iap_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -315,6 +316,65 @@ void main() {
         ),
       );
       expect(calls, isNot(contains('loadBannerAd')));
+    });
+
+    testWidgets('iOS 출시판은 적응형 크기가 없어도 실제 배너 요청을 한다', (tester) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(_adsChannel, (call) async {
+            calls.add(call.method);
+            return null;
+          });
+      final now = first.add(const Duration(hours: 72));
+      SharedPreferences.setMockInitialValues({
+        AdsService.firstSeenPrefsKey: first.millisecondsSinceEpoch,
+      });
+      AdsService.debugNow = () => now;
+      AdsService.debugReleaseMode = true;
+      AdsService.debugIos = true;
+      _setPackage(installerStore: 'com.apple', installTime: DateTime.utc(2020));
+      String? requested;
+      AdSize? requestedSize;
+      AdsService.debugLoadBanner = (ad) async {
+        requested = ad.adUnitId;
+        requestedSize = ad.size;
+      };
+
+      await pumpBanner(tester);
+      await tester.pump();
+
+      expect(requested, _iosReal);
+      expect(AdsService.lastRequestedBannerAdUnitId, _iosReal);
+      expect(AdsService.bannerAdsCreatedForTest, 1);
+      expect(requestedSize, AdSize.banner);
+      expect(calls, contains('AdSize#getLargeAnchoredAdaptiveBannerAdSize'));
+    });
+
+    testWidgets('안드로이드는 적응형 크기가 없으면 요청하지 않는다', (tester) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(_adsChannel, (call) async {
+            calls.add(call.method);
+            return null;
+          });
+      final now = first.add(const Duration(hours: 72));
+      SharedPreferences.setMockInitialValues({
+        AdsService.firstSeenPrefsKey: first.millisecondsSinceEpoch,
+      });
+      AdsService.debugNow = () => now;
+      AdsService.debugReleaseMode = true;
+      AdsService.debugIos = false;
+      _setPackage(
+        installerStore: 'com.android.vending',
+        installTime: DateTime.utc(2020),
+      );
+      var loadCalled = false;
+      AdsService.debugLoadBanner = (_) async => loadCalled = true;
+
+      await pumpBanner(tester);
+      await tester.pump();
+
+      expect(loadCalled, isFalse);
+      expect(AdsService.bannerAdsCreatedForTest, 0);
+      expect(AdsService.lastRequestedBannerAdUnitId, isNull);
     });
 
     testWidgets('불러오기에 실패하면 자리를 비운다', (tester) async {
